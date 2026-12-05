@@ -1,0 +1,80 @@
+{
+  "certificate_authorities": [
+    {"ca_id": "ca-old", "subject": "CN=old-root", "issuer_id": null},
+    {"ca_id": "ca-new", "subject": "CN=new-root", "issuer_id": null},
+    {"ca_id": "ca-cross", "subject": "CN=cross-signed-intermediate",
+     "issuer_id": "ca-old", "alternate_issuer_id": "ca-new"}
+  ],
+  "serving_certificates": [
+    {
+      "cert_id": "serving-old",
+      "issuer_id": "ca-old",
+      "chain": ["ca-old"],
+      "san_dns": ["kube-apiserver.internal"],
+      "san_ips": ["10.0.0.10", "10.0.0.11"]
+    },
+    {
+      "cert_id": "serving-new",
+      "issuer_id": "ca-cross",
+      "chain": ["ca-cross", "ca-old"],
+      "san_dns": ["kube-apiserver.internal"],
+      "san_ips": ["10.0.0.10", "10.0.0.11"]
+    }
+  ],
+  "client_certificates": [
+    {"cert_id": "client-a", "issuer_id": "ca-old"},
+    {"cert_id": "client-b", "issuer_id": "ca-old"}
+  ],
+  "endpoints": [
+    {
+      "endpoint_id": "ep-1",
+      "dns_names": ["kube-apiserver.internal"],
+      "ip_addresses": ["10.0.0.10"],
+      "serving_cert_id": "serving-old",
+      "client_ca_ids": ["ca-old"]
+    },
+    {
+      "endpoint_id": "ep-2",
+      "dns_names": ["kube-apiserver.internal"],
+      "ip_addresses": ["10.0.0.11"],
+      "serving_cert_id": "serving-old",
+      "client_ca_ids": ["ca-old"]
+    }
+  ],
+  "nodes": [
+    {
+      "node_id": "node-trust-both",
+      "trusted_ca_ids": ["ca-old", "ca-new"],
+      "client_cert_id": "client-a",
+      "latency": 1
+    },
+    {
+      "node_id": "node-old-only",
+      "trusted_ca_ids": ["ca-old"],
+      "client_cert_id": "client-a",
+      "latency": 10
+    },
+    {
+      "node_id": "node-new-only-slow",
+      "trusted_ca_ids": ["ca-new"],
+      "client_cert_id": "client-b",
+      "latency": 20
+    }
+  ],
+  "events": [
+    {"time": 5, "event_type": "update_serving_cert", "target_endpoint_id": "ep-1",
+     "serving_cert_id": "serving-new"},
+    {"time": 8, "event_type": "retire_chain_ca", "target_endpoint_id": "ep-1",
+     "ca_id": "ca-old"},
+    {"time": 12, "event_type": "update_serving_cert", "target_endpoint_id": "ep-2",
+     "serving_cert_id": "serving-new"},
+    {"time": 15, "event_type": "retire_chain_ca", "target_endpoint_id": "ep-2",
+     "ca_id": "ca-old"},
+    {"time": 18, "event_type": "endpoint_down", "target_endpoint_id": "ep-1"},
+    {"time": 22, "event_type": "update_trust_bundle",
+     "target_node_ids": ["node-old-only"], "ca_id": "ca-new"},
+    {"time": 30, "event_type": "endpoint_up", "target_endpoint_id": "ep-1"},
+    {"time": 35, "event_type": "update_serving_cert", "target_endpoint_id": "ep-2",
+     "serving_cert_id": "serving-old"}
+  ]
+}
